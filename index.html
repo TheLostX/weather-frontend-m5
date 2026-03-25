@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Clima Chile SPA</title>
+
+<script src="https://unpkg.com/vue@3"></script>
+<script src="https://unpkg.com/vue-router@4"></script>
+
+<style>
+body { font-family: Arial; margin: 0; background: #eef2f3; }
+nav { background: #222; padding: 10px; }
+a { color: white; margin-right: 10px; text-decoration: none; }
+
+.container { padding: 20px; }
+
+.card {
+  background: white;
+  padding: 15px;
+  margin: 10px 0;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+.card:hover { transform: scale(1.02); }
+
+input, select {
+  padding: 8px;
+  margin: 10px 0;
+  width: 100%;
+}
+
+button {
+  padding: 10px;
+  cursor: pointer;
+}
+</style>
+</head>
+
+<body>
+
+<div id="app">
+  <nav>
+    <router-link to="/">Home</router-link>
+  </nav>
+
+  <div class="container">
+    <router-view></router-view>
+  </div>
+</div>
+
+<script>
+// ===== DATOS MOCK =====
+const lugares = [
+  { id:1, nombre:"Viña del Mar", temp:22, desc:"Soleado", pronostico:[22,23,21,20,19] },
+  { id:2, nombre:"Santiago", temp:30, desc:"Caluroso", pronostico:[30,31,29,28,27] },
+  { id:3, nombre:"Valdivia", temp:15, desc:"Lluvioso", pronostico:[15,14,16,13,14] },
+  { id:4, nombre:"La Serena", temp:24, desc:"Despejado", pronostico:[24,25,23,22,21] },
+  { id:5, nombre:"Punta Arenas", temp:10, desc:"Ventoso", pronostico:[10,9,11,8,7] }
+];
+
+
+// ===== FUNCIONES =====
+function calcularStats(arr) {
+  const min = Math.min(...arr);
+  const max = Math.max(...arr);
+  const avg = (arr.reduce((a,b)=>a+b,0) / arr.length).toFixed(1);
+  return { min, max, avg };
+}
+
+function convertir(temp, unidad) {
+  return unidad === 'F' ? (temp * 9/5 + 32).toFixed(1) : temp;
+}
+
+
+// ===== HOME =====
+const Home = {
+  data() {
+    return {
+      lugares,
+      busqueda: "",
+      unidad: "C"
+    }
+  },
+  computed: {
+    filtrados() {
+      return this.lugares.filter(l =>
+        l.nombre.toLowerCase().includes(this.busqueda.toLowerCase())
+      );
+    }
+  },
+  methods: {
+    convertirTemp(temp) {
+      return convertir(temp, this.unidad);
+    }
+  },
+  template: `
+    <div>
+      <h2>Clima en Chile</h2>
+
+      <!-- INTERACCIÓN -->
+      <input v-model="busqueda" placeholder="Buscar ciudad..." />
+
+      <select v-model="unidad">
+        <option value="C">°C</option>
+        <option value="F">°F</option>
+      </select>
+
+      <!-- LISTADO -->
+      <div v-if="filtrados.length > 0">
+        <div v-for="lugar in filtrados" :key="lugar.id"
+             class="card"
+             @click="$router.push('/lugar/' + lugar.id)">
+          
+          <h3>{{ lugar.nombre }}</h3>
+          <p>{{ lugar.desc }}</p>
+          <strong>{{ convertirTemp(lugar.temp) }}°{{ unidad }}</strong>
+
+        </div>
+      </div>
+
+      <p v-else>No se encontró el lugar</p>
+    </div>
+  `
+};
+
+
+// ===== DETALLE =====
+const Detalle = {
+  data() {
+    return {
+      lugar: null,
+      unidad: "C"
+    }
+  },
+  created() {
+    const id = this.$route.params.id;
+    this.lugar = lugares.find(l => l.id == id);
+  },
+  methods: {
+    convertirTemp(temp) {
+      return convertir(temp, this.unidad);
+    },
+    stats() {
+      return calcularStats(this.lugar.pronostico);
+    }
+  },
+  template: `
+    <div v-if="lugar">
+      <h2>{{ lugar.nombre }}</h2>
+      <p>{{ lugar.desc }}</p>
+
+      <select v-model="unidad">
+        <option value="C">°C</option>
+        <option value="F">°F</option>
+      </select>
+
+      <h3>Temperatura actual: {{ convertirTemp(lugar.temp) }}°{{ unidad }}</h3>
+
+      <h4>Pronóstico:</h4>
+      <ul>
+        <li v-for="(t,i) in lugar.pronostico" :key="i">
+          Día {{ i+1 }}: {{ convertirTemp(t) }}°{{ unidad }}
+        </li>
+      </ul>
+
+      <!-- ESTADÍSTICAS -->
+      <h4>Estadísticas:</h4>
+      <p>Mínima: {{ convertirTemp(stats().min) }}°{{ unidad }}</p>
+      <p>Máxima: {{ convertirTemp(stats().max) }}°{{ unidad }}</p>
+      <p>Promedio: {{ convertirTemp(stats().avg) }}°{{ unidad }}</p>
+
+      <button @click="$router.push('/')">Volver</button>
+    </div>
+
+    <p v-else>Lugar no encontrado</p>
+  `
+};
+
+
+// ===== ROUTER =====
+const routes = [
+  { path: '/', component: Home },
+  { path: '/lugar/:id', component: Detalle }
+];
+
+const router = VueRouter.createRouter({
+  history: VueRouter.createWebHashHistory(),
+  routes
+});
+
+
+// ===== APP =====
+const app = Vue.createApp({});
+app.use(router);
+app.mount('#app');
+
+</script>
+
+</body>
+</html>
